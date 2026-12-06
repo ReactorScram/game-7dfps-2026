@@ -14,11 +14,40 @@ function startStep(that: Particle, dt: number, forces: vec3) {
 function endStep(that: Particle, invDt: number) {
   vec3.scale(that.vel, that.pos, invDt);
   vec3.scaleAndAdd(that.vel, that.vel, that.prev, -invDt);
+  vec3.add(that.vel, that.vel, that.velAccum);
+  vec3.set(that.velAccum, 0.0, 0.0, 0.0);
 }
 
 /// Z is up
-function constrainFloor(particle: Particle) {
-  particle.pos[2] = Math.max(0.0, particle.pos[2]);
+function constrainFloor(
+  particle: Particle,
+  zRadius: number,
+  restitution: number,
+) {
+  if (particle.pos[2] > zRadius) {
+    return;
+  }
+
+  particle.pos[2] = zRadius;
+  particle.velAccum[2] += Math.abs(particle.vel[2]) * restitution;
+
+  /*
+  const isSliding = particle.vel[0] != 0.0 || particle.vel[1] != 0.0;
+  if (isSliding) {
+    const kineticFriction = 0.0;
+  } else {
+    const staticFriction = 0.0;
+  }
+  */
+}
+
+/// Special hack version until I get player friction nailed down
+function constrainFloorPlayer(particle: Particle, zRadius: number) {
+  if (particle.pos[2] > zRadius) {
+    return;
+  }
+
+  particle.pos[2] = zRadius;
 }
 
 /*
@@ -73,12 +102,47 @@ export class Physics {
       }
     }
 
+    if (input.justPressed(buttonIds.mouse)) {
+      const playerHeight = vec3.fromValues(0.0, 0.0, 2.0);
+      const pos = vec3.clone(world.player.pos);
+
+      vec3.add(pos, pos, playerHeight);
+
+      const lookMat = mat4.create();
+      mat4.fromZRotation(lookMat, (-world.playerYaw * Math.PI) / 180.0);
+      mat4.rotateX(lookMat, lookMat, (-world.playerPitch * Math.PI) / 180.0);
+
+      const vel = vec3.fromValues(0.0, 1.0, 0.0);
+      vec3.transformMat4(vel, vel, lookMat);
+      vec3.scaleAndAdd(pos, pos, vel, 1.0);
+      vec3.scale(vel, vel, 20.0);
+      vec3.add(vel, vel, world.player.vel);
+
+      const bullet = new Particle(pos);
+      vec3.copy(bullet.vel, vel);
+      world.bullets.push(bullet);
+    }
+
     const playerForces = vec3.clone(g);
 
     startStep(world.player, dt, playerForces);
+    for (const bullet of world.bullets) {
+      startStep(bullet, dt, g);
+    }
 
-    constrainFloor(world.player);
+    constrainFloorPlayer(world.player, 0.0);
+    for (const bullet of world.bullets) {
+      constrainFloor(bullet, 0.5, 0.75);
+    }
 
     endStep(world.player, invDt);
+    for (const bullet of world.bullets) {
+      endStep(bullet, invDt);
+    }
+
+    const killRadius = 32.0;
+    world.bullets = world.bullets.filter((bullet) => {
+      return vec3.squaredLength(bullet.pos) < killRadius * killRadius;
+    });
   }
 }

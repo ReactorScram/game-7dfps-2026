@@ -1,3 +1,5 @@
+//! Makes unit cubes from 0.0 to 1.0 on every axis. Also makes stuff out of cubes
+
 /// 6 faces, 12 triangles, 36 indexes, 36 * 6 floats
 export function makeCube(): number[] {
   const verts = [

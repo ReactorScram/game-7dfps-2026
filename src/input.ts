@@ -37,10 +37,15 @@ const right = "right";
 const up = "up";
 const down = "down";
 const jump = "jump";
+const mouse = "Mouse";
 
 export const buttonIds = {
   left: left,
+  right: right,
+  up: up,
+  down: down,
   jump: jump,
+  mouse: mouse,
 };
 
 export class Input {
@@ -48,7 +53,7 @@ export class Input {
   private codes: Map<string, string> = new Map();
 
   constructor() {
-    for (const button of [left, right, up, down, jump]) {
+    for (const button of [left, right, up, down, jump, mouse]) {
       this.buttons.set(button, new Button());
     }
 
@@ -57,6 +62,7 @@ export class Input {
       ["ArrowRight", right],
       ["ArrowUp", up],
       ["ArrowDown", down],
+      ["Mouse", mouse],
       ["Space", jump],
     ]) {
       this.codes.set(kv[0], kv[1]);
@@ -128,13 +134,13 @@ export class Input {
     return wish;
   }
 
-  public onKeyDown(e: KeyboardEvent) {
-    const btn = this.lookupButton(e.code);
+  public onKeyDown(code: string) {
+    const btn = this.lookupButton(code);
     btn?.onKeyDown();
   }
 
-  public onKeyUp(e: KeyboardEvent) {
-    const btn = this.lookupButton(e.code);
+  public onKeyUp(code: string) {
+    const btn = this.lookupButton(code);
     btn?.onKeyUp();
   }
 

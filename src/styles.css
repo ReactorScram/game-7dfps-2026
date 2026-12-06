@@ -1,4 +1,15 @@
+.container {
+  position: relative;
+}
+
 body {
   width: 640px;
   margin: auto;
+}
+
+#text {
+  position: absolute;
+  left: 0px;
+  top: 0px;
+  z-index: 10;
 }

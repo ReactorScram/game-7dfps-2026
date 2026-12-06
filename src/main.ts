@@ -1,7 +1,7 @@
 import { Input } from "./input";
 import { Physics } from "./physics";
 import { println } from "./println";
-import { Renderer } from "./renderer";
+import { GameState, Renderer } from "./renderer";
 import { Timestep } from "./timestep";
 import { World } from "./world";
 
@@ -41,43 +41,46 @@ class Timer {
 
 class App {
   canvasEl: HTMLCanvasElement;
-  gl: WebGL2RenderingContext;
+  textEl: HTMLCanvasElement;
+  gameState = new GameState();
   input = new Input();
   physics = new Physics();
+  pointerIsLocked = false;
   renderer: Renderer;
   timer: Timer;
   timestep = new Timestep();
   world = new World();
 
-  constructor(canvasEl: HTMLCanvasElement) {
-    canvasEl.addEventListener("click", async (_e) => {
-      await canvasEl.requestPointerLock();
+  constructor(canvasEl: HTMLCanvasElement, textEl: HTMLCanvasElement) {
+    textEl.addEventListener("click", async (_e) => {
+      await textEl.requestPointerLock();
     });
-    canvasEl.addEventListener("focus", (e) => {
+    textEl.addEventListener("focus", (e) => {
       this.canvasFocused(e);
     });
-    canvasEl.addEventListener("blur", (e) => {
+    textEl.addEventListener("blur", (e) => {
       this.canvasBlurred(e);
     });
-    canvasEl.addEventListener("keydown", (e) => {
+    textEl.addEventListener("keydown", (e) => {
       this.canvasKeydown(e);
     });
-    canvasEl.addEventListener("keyup", (e) => {
+    textEl.addEventListener("keyup", (e) => {
       this.canvasKeyup(e);
     });
-    canvasEl.addEventListener("mousemove", (e) => {
+    textEl.addEventListener("mousedown", (e) => {
+      this.canvasMouseDown(e);
+    });
+    textEl.addEventListener("mousemove", (e) => {
       this.canvasMouseMove(e);
     });
-
-    const gl = canvasEl.getContext("webgl2");
-    if (!gl) {
-      throw new Error("gl");
-    }
-    this.gl = gl;
+    document.addEventListener("pointerlockchange", () => {
+      this.pointerLockChange();
+    });
 
     this.canvasEl = canvasEl;
-    this.renderer = new Renderer(gl, canvasEl);
-    this.renderer.draw(this.world);
+    this.textEl = textEl;
+    this.renderer = new Renderer(canvasEl, textEl);
+    this.draw();
 
     this.timer = new Timer((t) => {
       try {
@@ -95,10 +98,13 @@ class App {
   animationFrame(timeMs: number) {
     const steps = this.timestep.animationFrame(timeMs);
     for (let i = 0; i < steps; i++) {
-      this.physics.step(this.world, this.input);
+      if (this.pointerIsLocked) {
+        this.physics.step(this.world, this.input);
+      }
       this.input.step();
     }
-    this.renderer.draw(this.world);
+    this.gameState.physicsSteps = steps;
+    this.draw();
   }
 
   canvasFocused(_e: any) {
@@ -110,22 +116,37 @@ class App {
     this.input.clear();
     this.timer.stop();
     this.timestep.pause();
+    this.gameState.paused = true;
+    this.draw();
   }
 
   canvasKeydown(e: KeyboardEvent) {
-    this.input.onKeyDown(e);
+    if (e.repeat) {
+      return;
+    }
+    this.input.onKeyDown(e.code);
   }
 
   canvasKeyup(e: KeyboardEvent) {
-    this.input.onKeyUp(e);
+    this.input.onKeyUp(e.code);
+  }
+
+  canvasMouseDown(_e: MouseEvent) {
+    this.input.onKeyDown("Mouse");
+  }
+
+  canvasMouseUp(_e: MouseEvent) {
+    this.input.onKeyUp("Mouse");
   }
 
   canvasMouseMove(e: MouseEvent) {
     const world = this.world;
-    const speed = 0.5;
+    const speed = 0.25;
 
-    world.playerYaw += e.movementX * speed;
-    world.playerPitch += e.movementY * speed;
+    if (this.pointerIsLocked) {
+      world.playerYaw += e.movementX * speed;
+      world.playerPitch += e.movementY * speed;
+    }
 
     if (world.playerYaw >= 180.0) {
       world.playerYaw -= 360.0;
@@ -140,15 +161,26 @@ class App {
       world.playerPitch = -90.0;
     }
   }
+
+  draw() {
+    this.renderer.draw(this.world, this.gameState);
+  }
+
+  pointerLockChange() {
+    this.pointerIsLocked = document.pointerLockElement === this.textEl;
+    this.gameState.paused = !this.pointerIsLocked;
+  }
 }
 
 window.addEventListener("DOMContentLoaded", () => {
-  let canvasEl: HTMLCanvasElement | null;
-
-  canvasEl = document.querySelector("#canvas");
+  const canvasEl: HTMLCanvasElement | null = document.querySelector("#canvas");
   if (!canvasEl) {
     throw new Error("canvasEl");
   }
+  const textEl: HTMLCanvasElement | null = document.querySelector("#text");
+  if (!textEl) {
+    throw new Error("textEl");
+  }
 
-  new App(canvasEl);
+  new App(canvasEl, textEl);
 });

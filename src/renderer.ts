@@ -8,6 +8,11 @@ import { World } from "./world";
 import basicVertex from "./shaders/basic.vert?raw";
 import basicFragment from "./shaders/basic.frag?raw";
 
+export class GameState {
+  paused: boolean = true;
+  physicsSteps: number = 0;
+}
+
 class Matrices {
   modelMat = mat4.create();
   mvpMat = mat4.create();
@@ -169,7 +174,9 @@ function makeTextureColor(width: number, height: number): Uint8Array {
 
 export class Renderer {
   canvasEl: HTMLCanvasElement;
+  textEl: HTMLCanvasElement;
   gl: WebGL2RenderingContext;
+  textCtx: CanvasRenderingContext2D;
   matrices: Matrices;
 
   meshCube: BasicMesh;
@@ -181,7 +188,20 @@ export class Renderer {
 
   textureColor: WebGLTexture;
 
-  constructor(gl: WebGL2RenderingContext, canvasEl: HTMLCanvasElement) {
+  frames = 0;
+
+  constructor(canvasEl: HTMLCanvasElement, textEl: HTMLCanvasElement) {
+    const gl = canvasEl.getContext("webgl2");
+    if (!gl) {
+      throw new Error("gl");
+    }
+    this.gl = gl;
+    const textCtx = textEl.getContext("2d");
+    if (!textCtx) {
+      throw new Error("textCtx");
+    }
+    this.textCtx = textCtx;
+
     gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
 
     this.shaderBasic = new Shader(gl, basicVertex, basicFragment);
@@ -205,6 +225,7 @@ export class Renderer {
 
     this.gl = gl;
     this.canvasEl = canvasEl;
+    this.textEl = textEl;
     this.matrices = new Matrices();
 
     this.textureColor = gl.createTexture();
@@ -229,14 +250,16 @@ export class Renderer {
     this.gl.uniformMatrix4fv(shader.uMvpMat, false, this.matrices.mvpMat);
   }
 
-  draw(world: World) {
+  draw(world: World, gameState: GameState) {
     const gl = this.gl;
     const canvasEl = this.canvasEl;
+    this.frames += 1;
 
     gl.enable(gl.CULL_FACE);
     gl.enable(gl.DEPTH_TEST);
 
-    const cameraPos = vec3.fromValues(0.0, 0.0, 1.0);
+    const playerHeight = vec3.fromValues(0.0, 0.0, 2.0);
+    const cameraPos = vec3.clone(playerHeight);
     vec3.add(cameraPos, cameraPos, world.player.pos);
 
     this.matrices.updateView(cameraPos, world.playerPitch, world.playerYaw);
@@ -251,8 +274,9 @@ export class Renderer {
     this.shaderBasic.bind(gl);
     this.meshCube.bind(gl, this.meshTypeBasic);
 
+    // Draw some prop cubes
     for (const pos of [
-      [7.5, 19.5, 0.0],
+      [7.5, 19.5, 1.0],
       [-8.5, 19.5, 0.0],
       [0.0, 19.5, 0.0],
     ]) {
@@ -266,14 +290,59 @@ export class Renderer {
       this.meshCube.draw(gl);
     }
 
-    this.meshFloor.bind(gl, this.meshTypeBasic);
-    mat4.fromRotationTranslationScale(
-      this.matrices.modelMat,
-      quat.create(),
-      vec3.fromValues(-32.0, -32.0, -2.0),
-      vec3.fromValues(2.0, 2.0, 1.0),
-    );
-    this.setModelMat(this.shaderBasic);
-    this.meshFloor.draw(gl);
+    // Draw bullets
+    {
+      const sz = 0.5;
+      const pos = vec3.create();
+      const offset = vec3.fromValues(1.0, 1.0, 1.0);
+      vec3.scale(offset, offset, -0.5 * sz);
+
+      for (const particle of world.bullets) {
+        vec3.copy(pos, particle.pos);
+        vec3.add(pos, pos, offset);
+        mat4.fromRotationTranslationScale(
+          this.matrices.modelMat,
+          quat.create(),
+          pos,
+          vec3.fromValues(sz, sz, sz),
+        );
+        this.setModelMat(this.shaderBasic);
+        this.meshCube.draw(gl);
+      }
+    }
+
+    // Draw the floor
+    {
+      this.meshFloor.bind(gl, this.meshTypeBasic);
+      mat4.fromRotationTranslationScale(
+        this.matrices.modelMat,
+        quat.create(),
+        vec3.fromValues(-32.0, -32.0, -2.0),
+        vec3.fromValues(2.0, 2.0, 1.0),
+      );
+      this.setModelMat(this.shaderBasic);
+      this.meshFloor.draw(gl);
+    }
+
+    // Draw the UI layer
+    {
+      const ctx = this.textCtx;
+      ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+
+      ctx.fillStyle = "black";
+      ctx.font = "16px serif";
+      ctx.textAlign = "left";
+      ctx.fillText(`${this.frames}, ${gameState.physicsSteps}`, 20, 20 + 16);
+
+      if (gameState.paused) {
+        ctx.fillStyle = "red";
+        ctx.fillRect(0, 150, 640, 110);
+
+        ctx.font = "bold 96px serif";
+        ctx.textAlign = "center";
+        ctx.fillStyle = "white";
+        ctx.fillText("PAUSED", 320, 240);
+      }
+    }
   }
 }
