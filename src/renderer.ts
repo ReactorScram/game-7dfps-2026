@@ -1,0 +1,279 @@
+import { quat, vec3, mat4 } from "gl-matrix";
+
+import { makeCube, makeManyCubes } from "./cube";
+import { splitmix32 } from "./prng";
+import { buildShaderProgram } from "./shaders";
+import { World } from "./world";
+
+import basicVertex from "./shaders/basic.vert?raw";
+import basicFragment from "./shaders/basic.frag?raw";
+
+class Matrices {
+  modelMat = mat4.create();
+  mvpMat = mat4.create();
+  projMat = mat4.create();
+  viewMat = mat4.create();
+  vpMat = mat4.create();
+
+  updateModel() {
+    mat4.multiply(this.mvpMat, this.vpMat, this.modelMat);
+  }
+
+  updateView(cameraPos: vec3, pitch: number, yaw: number) {
+    const negCameraPos = vec3.create();
+    vec3.negate(negCameraPos, cameraPos);
+
+    mat4.fromXRotation(this.viewMat, ((-90.0 + pitch) * Math.PI) / 180.0);
+    mat4.rotateZ(this.viewMat, this.viewMat, (yaw * Math.PI) / 180.0);
+    mat4.translate(this.viewMat, this.viewMat, negCameraPos);
+  }
+
+  updateViewProj(aspectRatio: number) {
+    mat4.perspectiveNO(
+      this.projMat,
+      (Math.PI * 75.0 * 0.5) / 180.0,
+      aspectRatio,
+      0.5,
+      128.0,
+    );
+
+    mat4.multiply(this.vpMat, this.projMat, this.viewMat);
+  }
+}
+
+class Shader {
+  program: WebGLShader;
+  uMvpMat: WebGLUniformLocation;
+
+  constructor(
+    gl: WebGL2RenderingContext,
+    vertexCode: string,
+    fragmentCode: string,
+  ) {
+    const shaderSet = [
+      {
+        type: gl.VERTEX_SHADER,
+        code: vertexCode,
+      },
+      {
+        type: gl.FRAGMENT_SHADER,
+        code: fragmentCode,
+      },
+    ];
+    this.program = buildShaderProgram(gl, shaderSet);
+    const uMvpMat = gl.getUniformLocation(this.program, "uMvpMat");
+
+    if (uMvpMat == null) {
+      throw new Error("gl.getUniformLocation failed");
+    }
+    this.uMvpMat = uMvpMat;
+  }
+
+  bind(gl: WebGL2RenderingContext) {
+    gl.useProgram(this.program);
+  }
+
+  getUniform(
+    gl: WebGL2RenderingContext,
+    name: string,
+  ): WebGLUniformLocation | null {
+    this.bind(gl);
+    return gl.getUniformLocation(this.program, name);
+  }
+}
+
+class VertexAttrib {
+  array: number;
+  /// Byte offset, for interleaved arrays
+  offset: number;
+  /// e.g. position is 3, UV is 2
+  numComponents: number;
+
+  constructor(
+    gl: WebGL2RenderingContext,
+    shader: Shader,
+    name: string,
+    offset: number,
+    numComponents: number,
+  ) {
+    this.array = gl.getAttribLocation(shader.program, name);
+    this.offset = offset;
+    this.numComponents = numComponents;
+  }
+}
+
+class MeshType {
+  attribs: VertexAttrib[];
+  numComponents: number;
+
+  constructor(attribs: VertexAttrib[]) {
+    this.attribs = attribs;
+    this.numComponents = 0;
+    for (const attrib of attribs) {
+      this.numComponents += attrib.numComponents;
+    }
+  }
+}
+
+class BasicMesh {
+  buffer: WebGLBuffer;
+  vertexCount: number;
+
+  constructor(
+    gl: WebGL2RenderingContext,
+    meshType: MeshType,
+    vertexData: Float32Array,
+  ) {
+    this.buffer = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer);
+    gl.bufferData(gl.ARRAY_BUFFER, vertexData, gl.STATIC_DRAW);
+
+    this.vertexCount = vertexData.length / meshType.numComponents;
+  }
+
+  bind(gl: WebGL2RenderingContext, meshType: MeshType) {
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer);
+    for (const attrib of meshType.attribs) {
+      gl.enableVertexAttribArray(attrib.array);
+      gl.vertexAttribPointer(
+        attrib.array,
+        attrib.numComponents,
+        gl.FLOAT,
+        false,
+        4 * meshType.numComponents,
+        attrib.offset,
+      );
+    }
+  }
+
+  draw(gl: WebGL2RenderingContext) {
+    gl.drawArrays(gl.TRIANGLES, 0, this.vertexCount);
+  }
+}
+
+function makeTextureColor(width: number, height: number): Uint8Array {
+  const a = [];
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const val = x & y;
+
+      a.push(val);
+      a.push(val);
+      a.push(val);
+      a.push(255);
+    }
+  }
+
+  return new Uint8Array(a);
+}
+
+export class Renderer {
+  canvasEl: HTMLCanvasElement;
+  gl: WebGL2RenderingContext;
+  matrices: Matrices;
+
+  meshCube: BasicMesh;
+  meshFloor: BasicMesh;
+
+  meshTypeBasic: MeshType;
+
+  shaderBasic: Shader;
+
+  textureColor: WebGLTexture;
+
+  constructor(gl: WebGL2RenderingContext, canvasEl: HTMLCanvasElement) {
+    gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
+
+    this.shaderBasic = new Shader(gl, basicVertex, basicFragment);
+
+    this.meshTypeBasic = new MeshType([
+      new VertexAttrib(gl, this.shaderBasic, "aVertexPosition", 0, 3),
+      new VertexAttrib(gl, this.shaderBasic, "aVertexColor", 4 * 3, 3),
+    ]);
+
+    this.meshCube = new BasicMesh(
+      gl,
+      this.meshTypeBasic,
+      new Float32Array(makeCube()),
+    );
+    const prng = splitmix32(9000);
+    this.meshFloor = new BasicMesh(
+      gl,
+      this.meshTypeBasic,
+      new Float32Array(makeManyCubes(32, prng)),
+    );
+
+    this.gl = gl;
+    this.canvasEl = canvasEl;
+    this.matrices = new Matrices();
+
+    this.textureColor = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, this.textureColor);
+    gl.texImage2D(
+      gl.TEXTURE_2D,
+      0,
+      gl.RGBA,
+      256,
+      256,
+      0,
+      gl.RGBA,
+      gl.UNSIGNED_BYTE,
+      makeTextureColor(256, 256),
+    );
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  }
+
+  setModelMat(shader: Shader) {
+    this.matrices.updateModel();
+    this.gl.uniformMatrix4fv(shader.uMvpMat, false, this.matrices.mvpMat);
+  }
+
+  draw(world: World) {
+    const gl = this.gl;
+    const canvasEl = this.canvasEl;
+
+    gl.enable(gl.CULL_FACE);
+    gl.enable(gl.DEPTH_TEST);
+
+    const cameraPos = vec3.fromValues(0.0, 0.0, 1.0);
+    vec3.add(cameraPos, cameraPos, world.player.pos);
+
+    this.matrices.updateView(cameraPos, world.playerPitch, world.playerYaw);
+
+    const aspectRatio = (1.0 * canvasEl.width) / canvasEl.height;
+    this.matrices.updateViewProj(aspectRatio);
+
+    gl.viewport(0, 0, canvasEl.width, canvasEl.height);
+    gl.clearColor(0.7, 0.9, 0.9, 1.0);
+    gl.clear(gl.COLOR_BUFFER_BIT + gl.DEPTH_BUFFER_BIT);
+
+    this.shaderBasic.bind(gl);
+    this.meshCube.bind(gl, this.meshTypeBasic);
+
+    for (const pos of [
+      [7.5, 19.5, 0.0],
+      [-8.5, 19.5, 0.0],
+      [0.0, 19.5, 0.0],
+    ]) {
+      mat4.fromRotationTranslationScale(
+        this.matrices.modelMat,
+        quat.create(),
+        vec3.fromValues(pos[0], pos[1], pos[2]),
+        vec3.fromValues(1.0, 1.0, 1.0),
+      );
+      this.setModelMat(this.shaderBasic);
+      this.meshCube.draw(gl);
+    }
+
+    this.meshFloor.bind(gl, this.meshTypeBasic);
+    mat4.fromRotationTranslationScale(
+      this.matrices.modelMat,
+      quat.create(),
+      vec3.fromValues(-32.0, -32.0, -2.0),
+      vec3.fromValues(2.0, 2.0, 1.0),
+    );
+    this.setModelMat(this.shaderBasic);
+    this.meshFloor.draw(gl);
+  }
+}

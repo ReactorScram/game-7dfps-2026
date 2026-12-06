@@ -1,0 +1,20 @@
+//! A shared understanding of the world between Physics and Renderer
+
+import { vec3 } from "gl-matrix";
+
+export class Particle {
+  public pos: vec3;
+  prev: vec3;
+  public vel = vec3.create();
+
+  constructor(pos: vec3) {
+    this.pos = vec3.clone(pos);
+    this.prev = vec3.clone(pos);
+  }
+}
+
+export class World {
+  player = new Particle(vec3.create());
+  playerPitch = 0.0;
+  playerYaw = 0.0;
+}

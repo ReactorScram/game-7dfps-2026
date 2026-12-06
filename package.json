@@ -1,0 +1,31 @@
+{
+  "name": "game-7dfps-2026",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "crap": "rm coverage/coverage-final.json && pnpx @barney-media/crap-typescript",
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "tauri": "tauri",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2",
+    "@tauri-apps/plugin-opener": "^2",
+    "gl-matrix": "^3.4.4"
+  },
+  "devDependencies": {
+    "@barney-media/crap-typescript-vitest": "^2.0.2",
+    "@vitest/coverage-v8": "5.1.2",
+    "prettier": "^3.10.1",
+    "@tauri-apps/cli": "^2",
+    "vite": "^8.0.16",
+    "typescript": "~6.0.3",
+    "vite-plugin-checker": "^1.1.0",
+    "vitest": "^5.1.2"
+  }
+}
