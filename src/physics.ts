@@ -1,6 +1,6 @@
 import { mat4, vec3 } from "gl-matrix";
 
-import { Input } from "./input";
+import { buttonIds, Input } from "./input";
 // import { println } from "./println";
 import { Particle, World } from "./world";
 
@@ -67,7 +67,7 @@ export class Physics {
         vec3.scaleAndAdd(world.player.vel, world.player.vel, wishLoss, wishDt);
       }
 
-      if (input.jump.justPressed) {
+      if (input.justPressed(buttonIds.jump)) {
         const jumpImpulse = 6.0;
         world.player.vel[2] += jumpImpulse;
       }

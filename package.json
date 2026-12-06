@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "crap": "rm coverage/coverage-final.json && pnpx @barney-media/crap-typescript",
+    "crap": "rm -f coverage/coverage-final.json && pnpx @barney-media/crap-typescript",
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",

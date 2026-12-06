@@ -32,42 +32,74 @@ class Button {
   }
 }
 
+const left = "left";
+const right = "right";
+const up = "up";
+const down = "down";
+const jump = "jump";
+
+export const buttonIds = {
+  left: left,
+  jump: jump,
+};
+
 export class Input {
-  arrowLeft = new Button();
-  arrowRight = new Button();
-  arrowUp = new Button();
-  arrowDown = new Button();
-  jump = new Button();
+  private buttons: Map<string, Button> = new Map();
+  private codes: Map<string, string> = new Map();
+
+  constructor() {
+    for (const button of [left, right, up, down, jump]) {
+      this.buttons.set(button, new Button());
+    }
+
+    for (const kv of [
+      ["ArrowLeft", left],
+      ["ArrowRight", right],
+      ["ArrowUp", up],
+      ["ArrowDown", down],
+      ["Space", jump],
+    ]) {
+      this.codes.set(kv[0], kv[1]);
+    }
+  }
 
   /// Call `clear()` when you gain or lose focus, to prevent buttons from sticking down
   clear() {
-    this.arrowLeft.clear();
-    this.arrowRight.clear();
-    this.arrowUp.clear();
-    this.arrowDown.clear();
-    this.jump.clear();
+    for (const button of this.buttons.values()) {
+      button.clear();
+    }
   }
 
   lookupButton(code: string): Button | undefined {
-    if (code == "ArrowLeft") {
-      return this.arrowLeft;
-    } else if (code == "ArrowRight") {
-      return this.arrowRight;
-    } else if (code == "ArrowUp") {
-      return this.arrowUp;
-    } else if (code == "ArrowDown") {
-      return this.arrowDown;
-    } else if (code == "Space") {
-      return this.jump;
+    const buttonId = this.codes.get(code);
+    if (!buttonId) {
+      return undefined;
     }
+    return this.buttons.get(buttonId);
+  }
+
+  public justPressed(buttonId: string): boolean {
+    const button = this.buttons.get(buttonId);
+    if (!button) {
+      return false;
+    }
+    return button.justPressed;
+  }
+
+  public pressed(buttonId: string): boolean {
+    const button = this.buttons.get(buttonId);
+    if (!button) {
+      return false;
+    }
+    return button.pressed();
   }
 
   public leftRight(): number {
     let x = 0;
-    if (this.arrowLeft.pressed()) {
+    if (this.pressed(left)) {
       x -= 1.0;
     }
-    if (this.arrowRight.pressed()) {
+    if (this.pressed(right)) {
       x += 1.0;
     }
     return x;
@@ -75,10 +107,10 @@ export class Input {
 
   public upDown(): number {
     let x = 0;
-    if (this.arrowDown.pressed()) {
+    if (this.pressed(down)) {
       x -= 1.0;
     }
-    if (this.arrowUp.pressed()) {
+    if (this.pressed(up)) {
       x += 1.0;
     }
     return x;
@@ -108,10 +140,8 @@ export class Input {
 
   /// Call `step()` on every frame to update the `justPressed` state
   public step() {
-    this.arrowLeft.step();
-    this.arrowRight.step();
-    this.arrowUp.step();
-    this.arrowDown.step();
-    this.jump.step();
+    for (const button of this.buttons.values()) {
+      button.step();
+    }
   }
 }
