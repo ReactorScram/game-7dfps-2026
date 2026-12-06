@@ -187,6 +187,7 @@ export class Renderer {
   shaderBasic: Shader;
 
   textureColor: WebGLTexture;
+  textureBadGuy: WebGLTexture;
 
   frames = 0;
 
@@ -243,6 +244,37 @@ export class Renderer {
     );
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+
+    this.textureBadGuy = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, this.textureBadGuy);
+    gl.texImage2D(
+      gl.TEXTURE_2D,
+      0,
+      gl.RGBA,
+      256,
+      256,
+      0,
+      gl.RGBA,
+      gl.UNSIGNED_BYTE,
+      makeTextureColor(256, 256),
+    );
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+
+    const image = new Image();
+    image.addEventListener("load", () => {
+      gl.bindTexture(gl.TEXTURE_2D, this.textureBadGuy);
+      gl.texImage2D(
+        gl.TEXTURE_2D,
+        0,
+        gl.RGBA,
+        gl.RGBA,
+        gl.UNSIGNED_BYTE,
+        image,
+      );
+      gl.generateMipmap(gl.TEXTURE_2D);
+    });
+    image.src = "src/assets/bad-guy.webp";
   }
 
   setModelMat(shader: Shader) {
@@ -284,7 +316,7 @@ export class Renderer {
         this.matrices.modelMat,
         quat.create(),
         vec3.fromValues(pos[0], pos[1], pos[2]),
-        vec3.fromValues(1.0, 1.0, 1.0),
+        vec3.fromValues(2.0, 2.0, 2.0),
       );
       this.setModelMat(this.shaderBasic);
       this.meshCube.draw(gl);

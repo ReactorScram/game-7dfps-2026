@@ -1,11 +1,15 @@
-attribute vec3 aVertexPosition;
-attribute vec3 aVertexColor;
+#version 300 es
+
+in vec3 aVertexPosition;
+in vec3 aVertexColor;
 
 uniform mat4 uMvpMat;
 
-varying vec3 vColor;
+out vec3 vColor;
+out vec2 vUv;
 
 void main() {
     gl_Position = uMvpMat * vec4(aVertexPosition, 1.0);
     vColor = aVertexColor;
+    vUv = aVertexPosition.xz;
 }

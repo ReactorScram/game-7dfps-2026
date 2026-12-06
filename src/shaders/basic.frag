@@ -1,9 +1,15 @@
+#version 300 es
+
 #ifdef GL_ES
 precision highp float;
 #endif
 
-varying vec3 vColor;
+uniform sampler2D uTexture;
+
+in vec2 vUv;
+
+out vec4 outColor;
 
 void main() {
-    gl_FragColor = vec4(vColor, 1.0);
+    outColor = texture(uTexture, vUv * vec2(1.0, -1.0));
 }
