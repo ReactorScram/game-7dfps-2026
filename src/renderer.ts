@@ -215,10 +215,10 @@ export class Renderer {
     ]);
 
     this.meshBillboard = new BasicMesh(
-    gl,
-    this.meshTypeBasic,
-    new Float32Array(makeBillboard()),
-    )
+      gl,
+      this.meshTypeBasic,
+      new Float32Array(makeBillboard()),
+    );
     this.meshCube = new BasicMesh(
       gl,
       this.meshTypeBasic,
@@ -239,20 +239,20 @@ export class Renderer {
     this.textureBadGuy = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, this.textureBadGuy);
     gl.texImage2D(
-        gl.TEXTURE_2D,
-        0,
-        gl.RGBA,
-        256,
-        256,
-        0,
-        gl.RGBA,
-        gl.UNSIGNED_BYTE,
-        makeTextureColor(256, 256),
+      gl.TEXTURE_2D,
+      0,
+      gl.RGBA,
+      256,
+      256,
+      0,
+      gl.RGBA,
+      gl.UNSIGNED_BYTE,
+      makeTextureColor(256, 256),
     );
     gl.texParameteri(
-        gl.TEXTURE_2D,
-        gl.TEXTURE_MIN_FILTER,
-        gl.LINEAR_MIPMAP_LINEAR,
+      gl.TEXTURE_2D,
+      gl.TEXTURE_MIN_FILTER,
+      gl.LINEAR_MIPMAP_LINEAR,
     );
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
 
@@ -275,19 +275,20 @@ export class Renderer {
     this.textureWhite = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, this.textureWhite);
     gl.texImage2D(
-        gl.TEXTURE_2D,
-        0,
-        gl.RGBA,
-        1,
-        1,
-        0,
-        gl.RGBA,
-        gl.UNSIGNED_BYTE,
-        new Uint8Array([255, 255, 255, 255]),
+      gl.TEXTURE_2D,
+      0,
+      gl.RGBA,
+      1,
+      1,
+      0,
+      gl.RGBA,
+      gl.UNSIGNED_BYTE,
+      new Uint8Array([255, 255, 255, 255]),
     );
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
 
+    /*
     const image = new Image();
     image.addEventListener("load", () => {
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
@@ -303,11 +304,20 @@ export class Renderer {
       gl.generateMipmap(gl.TEXTURE_2D);
     });
     image.src = "assets/bad-guy.webp";
+    */
   }
 
   setModelMat(shader: Shader) {
     this.matrices.updateModel();
     this.gl.uniformMatrix4fv(shader.uMvpMat, false, this.matrices.mvpMat);
+  }
+
+  textureLoaded(image: ImageBitmap) {
+    const gl = this.gl;
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    gl.bindTexture(gl.TEXTURE_2D, this.textureBadGuy);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
+    gl.generateMipmap(gl.TEXTURE_2D);
   }
 
   draw(world: World, gameState: GameState) {
@@ -380,30 +390,40 @@ export class Renderer {
     gl.bindTexture(gl.TEXTURE_2D, this.textureBadGuy);
 
     const badGuyPositions = [
-        [7.5, 19.5, 0.0],
-        [-8.5, 19.5, 0.0],
-        [0.0, 19.5, 0.0],
-        [0.0, 14.0, 0.0],
+      [7.5, 19.5, 0.0],
+      [-8.5, 19.5, 0.0],
+      [0.0, 19.5, 0.0],
+      [0.0, 14.0, 0.0],
     ];
 
     const aDiff = vec3.create();
     const bDiff = vec3.create();
     badGuyPositions.sort((a, b) => {
-        vec3.sub(aDiff, a, world.player.pos);
-        vec3.sub(bDiff, b, world.player.pos);
+      vec3.sub(aDiff, a, world.player.pos);
+      vec3.sub(bDiff, b, world.player.pos);
 
-        return vec3.squaredLength(bDiff) - vec3.squaredLength(aDiff);
+      return vec3.squaredLength(bDiff) - vec3.squaredLength(aDiff);
     });
 
-    for (const pos of
-        badGuyPositions
-    ) {
-        mat4.targetTo(this.matrices.modelMat, pos, world.player.pos, up);
-        mat4.rotateX(this.matrices.modelMat, this.matrices.modelMat, -90.0 * Math.PI / 180.0);
-        mat4.scale(this.matrices.modelMat, this.matrices.modelMat, vec3.fromValues(-2.5, 2.5, 2.5));
-        mat4.translate(this.matrices.modelMat, this.matrices.modelMat, vec3.fromValues(-0.5, 0.0, 0.0));
-        this.setModelMat(this.shaderBasic);
-        this.meshBillboard.draw(gl);
+    for (const pos of badGuyPositions) {
+      mat4.targetTo(this.matrices.modelMat, pos, world.player.pos, up);
+      mat4.rotateX(
+        this.matrices.modelMat,
+        this.matrices.modelMat,
+        (-90.0 * Math.PI) / 180.0,
+      );
+      mat4.scale(
+        this.matrices.modelMat,
+        this.matrices.modelMat,
+        vec3.fromValues(-2.5, 2.5, 2.5),
+      );
+      mat4.translate(
+        this.matrices.modelMat,
+        this.matrices.modelMat,
+        vec3.fromValues(-0.5, 0.0, 0.0),
+      );
+      this.setModelMat(this.shaderBasic);
+      this.meshBillboard.draw(gl);
     }
 
     // Draw the UI layer

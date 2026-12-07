@@ -82,6 +82,20 @@ class App {
     this.renderer = new Renderer(canvasEl, textEl);
     this.draw();
 
+    fetch("assets/bad-guy.webp")
+      .then((res) => {
+        return res.blob();
+      })
+      .then((blob) => {
+        return window.createImageBitmap(blob, {
+          premultiplyAlpha: "premultiply",
+        });
+      })
+      .then((image) => {
+        this.renderer.textureLoaded(image);
+        this.draw();
+      });
+
     this.timer = new Timer((t) => {
       try {
         this.animationFrame(t);
@@ -169,7 +183,7 @@ class App {
   pointerLockChange() {
     this.pointerIsLocked = document.pointerLockElement === this.textEl;
     this.gameState.paused = !this.pointerIsLocked;
-    if(this.gameState.paused) {
+    if (this.gameState.paused) {
       this.timestep.pause();
     }
   }
