@@ -86,8 +86,8 @@ class App {
       .then((res) => {
         return res.blob();
       })
-      .then((blob) => {
-        return window.createImageBitmap(blob, {
+      .then((b) => {
+        return window.createImageBitmap(b, {
           premultiplyAlpha: "premultiply",
         });
       })
@@ -103,9 +103,9 @@ class App {
         const binUri = j["buffers"][0]["uri"];
         // FIXME: URI path exploit here
         fetch("assets/" + binUri)
-          .then((res) => res.blob())
-          .then((blob) => {
-            this.renderer.gltfLoaded(name, j, blob);
+          .then((res) => res.arrayBuffer())
+          .then((b) => {
+            this.renderer.gltfLoaded(name, j, b);
           });
       });
 

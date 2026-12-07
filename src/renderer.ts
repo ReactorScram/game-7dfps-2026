@@ -24,6 +24,52 @@ export const Textures = {
   badGuy: "badGuy",
 };
 
+// const VEC3: string = "VEC3";
+
+interface Accessor {
+  bufferView: number;
+  count: number;
+  type: string;
+}
+
+interface BufferView {
+  buffer: number;
+  byteLength: number;
+  byteOffset: number;
+  target: number;
+}
+
+interface Mesh {
+  name: string;
+  primitives: Primitive[];
+}
+
+interface Node {
+  mesh: number;
+  name: string;
+  // Quat
+  rotation: number[] | undefined;
+  scale: number[] | undefined;
+  translation: number[] | undefined;
+}
+
+interface Attributes {
+  POSITION: number | undefined;
+}
+
+interface Primitive {
+  attributes: Attributes;
+  indices: number;
+  material: number | undefined;
+}
+
+interface Gltf {
+  accessors: Accessor[];
+  bufferViews: BufferView[];
+  meshes: Mesh[];
+  nodes: Node[];
+}
+
 export class Renderer {
   canvasEl: HTMLCanvasElement;
   textEl: HTMLCanvasElement;
@@ -100,13 +146,76 @@ export class Renderer {
     this.gl.uniformMatrix4fv(shader.uMvpMat, false, this.matrices.mvpMat);
   }
 
-  gltfLoaded(name: string, _j: Object, _binary: Blob) {
+  gltfLoaded(name: string, gltf: Gltf, binary: ArrayBuffer) {
     console.log(`gltfLoaded ${name}`);
-    const a = new Float32Array([
-      0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 0.0, 0.0, 1.0, 1.0, 1.0, 0.0, 1.0, 0.0,
-      1.0, 1.0, 1.0,
-    ]);
-    const mesh = new BasicMesh(this.gl, this.meshTypeBasic, a);
+    const a = [];
+
+    {
+      const buffers = [binary];
+      const node = gltf.nodes[0];
+      const scale = vec3.fromValues(1.0, 1.0, 1.0);
+      if (node.scale) {
+        const s = node.scale;
+        vec3.set(scale, s[0], s[1], s[2]);
+      }
+
+      const nodeTransform = mat4.create();
+      mat4.fromRotationTranslationScale(
+        nodeTransform,
+        quat.create(),
+        vec3.create(),
+        scale,
+      );
+
+      const meshIndex = node.mesh;
+      const mesh = gltf.meshes[meshIndex];
+      const primitive = mesh.primitives[0];
+      const positionIdx = primitive.attributes.POSITION;
+      if (positionIdx == undefined) {
+        throw new Error(`positionIdx ${primitive.attributes}`);
+      }
+      const indicesIdx = primitive.indices;
+      const position = gltf.accessors[positionIdx];
+      const indices = gltf.accessors[indicesIdx];
+
+      // FIXME: Via magic prophecy we know that the indices are u16
+      const indexBufferView = gltf.bufferViews[indices.bufferView];
+      const indexData = new DataView(
+        buffers[indexBufferView.buffer],
+        indexBufferView.byteOffset,
+        indexBufferView.byteLength,
+      );
+
+      const positionBufferView = gltf.bufferViews[position.bufferView];
+      const positionData = new DataView(
+        buffers[positionBufferView.buffer],
+        positionBufferView.byteOffset,
+        positionBufferView.byteLength,
+      );
+
+      const pos = vec3.create();
+      for (let i = 0; i < indices.count; i++) {
+        const idx = indexData.getUint16(2 * i, true);
+        pos[0] = positionData.getFloat32(12 * idx + 0, true);
+        pos[1] = positionData.getFloat32(12 * idx + 4, true);
+        pos[2] = positionData.getFloat32(12 * idx + 8, true);
+
+        vec3.transformMat4(pos, pos, nodeTransform);
+
+        a.push(pos[0]);
+        a.push(pos[1]);
+        a.push(pos[2]);
+        a.push(1.0);
+        a.push(1.0);
+        a.push(1.0);
+      }
+    }
+
+    const mesh = new BasicMesh(
+      this.gl,
+      this.meshTypeBasic,
+      new Float32Array(a),
+    );
     this.meshes.set(name, mesh);
   }
 
