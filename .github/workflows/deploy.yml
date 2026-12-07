@@ -26,7 +26,7 @@ jobs:
       - run: pnpm build
       - uses: actions/configure-pages@v6.0.0
         # https://github.com/actions/upload-pages-artifact/issues/97
-      - uses: actions/upload-pages-artifact@v5.0.0
+      - uses: actions/upload-pages-artifact@5f327015a708106f6f1b7c9a633901af30fe80cb # v5.0.0
         with:
           path: "./dist"
       - uses: actions/deploy-pages@v5.0.1
