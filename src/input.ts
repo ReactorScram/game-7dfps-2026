@@ -58,6 +58,10 @@ export class Input {
     }
 
     for (const kv of [
+      ["KeyA", left],
+      ["KeyD", right],
+      ["KeyS", down],
+      ["KeyW", up],
       ["ArrowLeft", left],
       ["ArrowRight", right],
       ["ArrowUp", up],

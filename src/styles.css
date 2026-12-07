@@ -1,10 +1,14 @@
+canvas {
+  max-width: 100%;
+}
+
 .container {
+  margin: auto;
+  max-width: 640px;
   position: relative;
 }
 
 body {
-  width: 640px;
-  margin: auto;
 }
 
 #text {
