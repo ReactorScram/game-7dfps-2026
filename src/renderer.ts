@@ -370,6 +370,9 @@ export class Renderer {
       ctx.textAlign = "left";
       ctx.fillText(`${this.frames}, ${gameState.physicsSteps}`, 20, 20 + 16);
 
+      ctx.textAlign = "center";
+      ctx.fillText("ReactorScram 7DFPS 2026", 320, 20 + 16);
+
       if (gameState.paused) {
         ctx.fillStyle = "red";
         ctx.fillRect(0, 150, 640, 110);
