@@ -29,3 +29,4 @@ jobs:
               with:
                 path: "./dist"
             - uses: actions/deploy-pages@v5.0.1
+              id: deployment
