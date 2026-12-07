@@ -32,4 +32,19 @@ export class World {
   constructor() {
     this.bullets = [];
   }
+
+  constrainPlayerAim() {
+    if (this.playerYaw >= 180.0) {
+      this.playerYaw -= 360.0;
+    }
+    if (this.playerYaw <= -180.0) {
+      this.playerYaw += 360.0;
+    }
+    if (this.playerPitch > 90.0) {
+      this.playerPitch = 90.0;
+    }
+    if (this.playerPitch < -90.0) {
+      this.playerPitch = -90.0;
+    }
+  }
 }

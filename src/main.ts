@@ -76,11 +76,20 @@ class App {
   physics = new Physics(FPS);
   pointerIsLocked = false;
   renderer: Renderer;
+  statusEl: HTMLElement;
   timer: Timer;
   timestep = new Timestep(FPS);
   world = new World();
 
+  lastTouchX: number | undefined = undefined;
+
   constructor(canvasEl: HTMLCanvasElement, textEl: HTMLCanvasElement) {
+    const statusEl = document.querySelector("#status");
+    if (!(statusEl instanceof HTMLElement)) {
+      throw new Error("#status");
+    }
+    this.statusEl = statusEl;
+
     textEl.addEventListener("click", async (_e) => {
       await textEl.requestPointerLock();
     });
@@ -104,6 +113,31 @@ class App {
     });
     document.addEventListener("pointerlockchange", () => {
       this.pointerLockChange();
+    });
+    textEl.addEventListener("touchstart", (e) => {
+      this.lastTouchX = e.touches[0].clientX;
+    });
+    textEl.addEventListener("touchmove", (e) => {
+      e.preventDefault();
+      const newX = e.touches[0].clientX;
+      if (!this.lastTouchX) {
+        this.lastTouchX = newX;
+      }
+      const diffX = newX - this.lastTouchX;
+      this.lastTouchX = newX;
+      // this.statusEl.innerText = `touchmove ${diffX}`;
+
+      const world = this.world;
+      // FIXME: The speed here is tuned to my phone
+      const speed = 0.125;
+      world.playerYaw += -diffX * speed;
+      world.constrainPlayerAim();
+    });
+    textEl.addEventListener("touchcancel", (_e) => {
+      this.lastTouchX = undefined;
+    });
+    textEl.addEventListener("touchend", (_e) => {
+      this.lastTouchX = undefined;
     });
 
     this.canvasEl = canvasEl;
@@ -206,18 +240,7 @@ class App {
       world.playerPitch += e.movementY * speed;
     }
 
-    if (world.playerYaw >= 180.0) {
-      world.playerYaw -= 360.0;
-    }
-    if (world.playerYaw <= -180.0) {
-      world.playerYaw += 360.0;
-    }
-    if (world.playerPitch > 90.0) {
-      world.playerPitch = 90.0;
-    }
-    if (world.playerPitch < -90.0) {
-      world.playerPitch = -90.0;
-    }
+    world.constrainPlayerAim();
   }
 
   draw() {
