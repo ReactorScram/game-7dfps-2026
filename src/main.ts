@@ -1,3 +1,5 @@
+import { Howl } from "howler";
+
 import { Input } from "./input";
 import { Physics } from "./physics";
 import { println } from "./println";
@@ -161,6 +163,12 @@ class App {
 
   canvasMouseDown(_e: MouseEvent) {
     this.input.onKeyDown("Mouse");
+
+    const sound = new Howl({
+      src: ["assets/audio/laserShoot.webm"],
+    });
+
+    sound.play();
   }
 
   canvasMouseUp(_e: MouseEvent) {
