@@ -17,6 +17,7 @@ export class Particle {
 
 export class World {
   player = new Particle(vec3.create());
+  playerHeight = vec3.fromValues(0.0, 0.0, 2.0);
   playerPitch = 0.0;
   playerYaw = 0.0;
 

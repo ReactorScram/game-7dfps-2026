@@ -169,6 +169,9 @@ class App {
   pointerLockChange() {
     this.pointerIsLocked = document.pointerLockElement === this.textEl;
     this.gameState.paused = !this.pointerIsLocked;
+    if(this.gameState.paused) {
+      this.timestep.pause();
+    }
   }
 }
 

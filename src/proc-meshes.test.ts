@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { makeCube, makeManyCubes } from "./cube";
+import { makeCube, makeManyCubes } from "./proc-meshes";
 
 test("makeCube has lots of floats", () => {
   expect(makeCube().length).toBe(36 * 6);

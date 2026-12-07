@@ -1,6 +1,6 @@
 import { quat, vec3, mat4 } from "gl-matrix";
 
-import { makeCube, makeManyCubes } from "./cube";
+import { makeBillboard, makeCube, makeManyCubes } from "./proc-meshes";
 import { splitmix32 } from "./prng";
 import { buildShaderProgram } from "./shaders";
 import { World } from "./world";
@@ -179,6 +179,7 @@ export class Renderer {
   textCtx: CanvasRenderingContext2D;
   matrices: Matrices;
 
+  meshBillboard: BasicMesh;
   meshCube: BasicMesh;
   meshFloor: BasicMesh;
 
@@ -186,8 +187,9 @@ export class Renderer {
 
   shaderBasic: Shader;
 
-  textureColor: WebGLTexture;
   textureBadGuy: WebGLTexture;
+  textureColor: WebGLTexture;
+  textureWhite: WebGLTexture;
 
   frames = 0;
 
@@ -212,6 +214,11 @@ export class Renderer {
       new VertexAttrib(gl, this.shaderBasic, "aVertexColor", 4 * 3, 3),
     ]);
 
+    this.meshBillboard = new BasicMesh(
+    gl,
+    this.meshTypeBasic,
+    new Float32Array(makeBillboard()),
+    )
     this.meshCube = new BasicMesh(
       gl,
       this.meshTypeBasic,
@@ -229,6 +236,26 @@ export class Renderer {
     this.textEl = textEl;
     this.matrices = new Matrices();
 
+    this.textureBadGuy = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, this.textureBadGuy);
+    gl.texImage2D(
+        gl.TEXTURE_2D,
+        0,
+        gl.RGBA,
+        256,
+        256,
+        0,
+        gl.RGBA,
+        gl.UNSIGNED_BYTE,
+        makeTextureColor(256, 256),
+    );
+    gl.texParameteri(
+        gl.TEXTURE_2D,
+        gl.TEXTURE_MIN_FILTER,
+        gl.LINEAR_MIPMAP_LINEAR,
+    );
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+
     this.textureColor = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, this.textureColor);
     gl.texImage2D(
@@ -245,28 +272,25 @@ export class Renderer {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
 
-    this.textureBadGuy = gl.createTexture();
-    gl.bindTexture(gl.TEXTURE_2D, this.textureBadGuy);
+    this.textureWhite = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, this.textureWhite);
     gl.texImage2D(
-      gl.TEXTURE_2D,
-      0,
-      gl.RGBA,
-      256,
-      256,
-      0,
-      gl.RGBA,
-      gl.UNSIGNED_BYTE,
-      makeTextureColor(256, 256),
+        gl.TEXTURE_2D,
+        0,
+        gl.RGBA,
+        1,
+        1,
+        0,
+        gl.RGBA,
+        gl.UNSIGNED_BYTE,
+        new Uint8Array([255, 255, 255, 255]),
     );
-    gl.texParameteri(
-      gl.TEXTURE_2D,
-      gl.TEXTURE_MIN_FILTER,
-      gl.LINEAR_MIPMAP_LINEAR,
-    );
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
 
     const image = new Image();
     image.addEventListener("load", () => {
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
       gl.bindTexture(gl.TEXTURE_2D, this.textureBadGuy);
       gl.texImage2D(
         gl.TEXTURE_2D,
@@ -291,11 +315,10 @@ export class Renderer {
     const canvasEl = this.canvasEl;
     this.frames += 1;
 
-    gl.enable(gl.CULL_FACE);
+    //gl.enable(gl.CULL_FACE);
     gl.enable(gl.DEPTH_TEST);
 
-    const playerHeight = vec3.fromValues(0.0, 0.0, 2.0);
-    const cameraPos = vec3.clone(playerHeight);
+    const cameraPos = vec3.clone(world.playerHeight);
     vec3.add(cameraPos, cameraPos, world.player.pos);
 
     this.matrices.updateView(cameraPos, world.playerPitch, world.playerYaw);
@@ -308,25 +331,11 @@ export class Renderer {
     gl.clear(gl.COLOR_BUFFER_BIT + gl.DEPTH_BUFFER_BIT);
 
     this.shaderBasic.bind(gl);
-    this.meshCube.bind(gl, this.meshTypeBasic);
-
-    // Draw some prop cubes
-    for (const pos of [
-      [7.5, 19.5, 1.0],
-      [-8.5, 19.5, 0.0],
-      [0.0, 19.5, 0.0],
-    ]) {
-      mat4.fromRotationTranslationScale(
-        this.matrices.modelMat,
-        quat.create(),
-        vec3.fromValues(pos[0], pos[1], pos[2]),
-        vec3.fromValues(2.0, 2.0, 2.0),
-      );
-      this.setModelMat(this.shaderBasic);
-      this.meshCube.draw(gl);
-    }
 
     // Draw bullets
+    gl.disable(gl.BLEND);
+    this.meshCube.bind(gl, this.meshTypeBasic);
+    gl.bindTexture(gl.TEXTURE_2D, this.textureWhite);
     {
       const sz = 0.5;
       const pos = vec3.create();
@@ -348,6 +357,7 @@ export class Renderer {
     }
 
     // Draw the floor
+    gl.bindTexture(gl.TEXTURE_2D, this.textureWhite);
     {
       this.meshFloor.bind(gl, this.meshTypeBasic);
       mat4.fromRotationTranslationScale(
@@ -358,6 +368,42 @@ export class Renderer {
       );
       this.setModelMat(this.shaderBasic);
       this.meshFloor.draw(gl);
+    }
+
+    // Draw some bad guys
+    this.meshBillboard.bind(gl, this.meshTypeBasic);
+    const up = vec3.fromValues(0.0, 0.0, 1.0);
+
+    gl.enable(gl.BLEND);
+    // Seems like GIMP's webp output is NOT pre-mul alpha. Odd!
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.bindTexture(gl.TEXTURE_2D, this.textureBadGuy);
+
+    const badGuyPositions = [
+        [7.5, 19.5, 0.0],
+        [-8.5, 19.5, 0.0],
+        [0.0, 19.5, 0.0],
+        [0.0, 14.0, 0.0],
+    ];
+
+    const aDiff = vec3.create();
+    const bDiff = vec3.create();
+    badGuyPositions.sort((a, b) => {
+        vec3.sub(aDiff, a, world.player.pos);
+        vec3.sub(bDiff, b, world.player.pos);
+
+        return vec3.squaredLength(bDiff) - vec3.squaredLength(aDiff);
+    });
+
+    for (const pos of
+        badGuyPositions
+    ) {
+        mat4.targetTo(this.matrices.modelMat, pos, world.player.pos, up);
+        mat4.rotateX(this.matrices.modelMat, this.matrices.modelMat, -90.0 * Math.PI / 180.0);
+        mat4.scale(this.matrices.modelMat, this.matrices.modelMat, vec3.fromValues(-2.5, 2.5, 2.5));
+        mat4.translate(this.matrices.modelMat, this.matrices.modelMat, vec3.fromValues(-0.5, 0.0, 0.0));
+        this.setModelMat(this.shaderBasic);
+        this.meshBillboard.draw(gl);
     }
 
     // Draw the UI layer

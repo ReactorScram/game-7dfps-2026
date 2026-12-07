@@ -1,4 +1,4 @@
-//! Makes unit cubes from 0.0 to 1.0 on every axis. Also makes stuff out of cubes
+//! Procedural meshes
 
 /// 6 faces, 12 triangles, 36 indexes, 36 * 6 floats
 export function makeCube(): number[] {
@@ -76,6 +76,17 @@ export function makeCube(): number[] {
     a.push(color[2]);
   }
   return a;
+}
+
+export function makeBillboard(): number[] {
+  return [
+    0.0, 0.0, 0.0, 1.0, 1.0, 1.0,
+    0.0, 0.0, 1.0, 1.0, 1.0, 1.0,
+    1.0, 0.0, 1.0, 1.0, 1.0, 1.0,
+    0.0, 0.0, 0.0, 1.0, 1.0, 1.0,
+    1.0, 0.0, 1.0, 1.0, 1.0, 1.0,
+    1.0, 0.0, 0.0, 1.0, 1.0, 1.0,
+  ];
 }
 
 /// https://en.wikipedia.org/wiki/Y%E2%80%B2UV#SDTV_with_BT.470
