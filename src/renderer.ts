@@ -1,8 +1,9 @@
 import { quat, vec3, mat4 } from "gl-matrix";
 
+import { Matrices } from "./matrices";
 import { makeBillboard, makeCube, makeManyCubes } from "./proc-meshes";
 import { splitmix32 } from "./prng";
-import { buildShaderProgram } from "./shaders";
+import { Shader } from "./shaders";
 import { World } from "./world";
 
 import basicVertex from "./shaders/basic.vert?raw";
@@ -11,80 +12,6 @@ import basicFragment from "./shaders/basic.frag?raw";
 export class GameState {
   paused: boolean = true;
   physicsSteps: number = 0;
-}
-
-class Matrices {
-  modelMat = mat4.create();
-  mvpMat = mat4.create();
-  projMat = mat4.create();
-  viewMat = mat4.create();
-  vpMat = mat4.create();
-
-  updateModel() {
-    mat4.multiply(this.mvpMat, this.vpMat, this.modelMat);
-  }
-
-  updateView(cameraPos: vec3, pitch: number, yaw: number) {
-    const negCameraPos = vec3.create();
-    vec3.negate(negCameraPos, cameraPos);
-
-    mat4.fromXRotation(this.viewMat, ((-90.0 + pitch) * Math.PI) / 180.0);
-    mat4.rotateZ(this.viewMat, this.viewMat, (yaw * Math.PI) / 180.0);
-    mat4.translate(this.viewMat, this.viewMat, negCameraPos);
-  }
-
-  updateViewProj(aspectRatio: number) {
-    mat4.perspectiveNO(
-      this.projMat,
-      (Math.PI * 75.0 * 0.5) / 180.0,
-      aspectRatio,
-      0.5,
-      128.0,
-    );
-
-    mat4.multiply(this.vpMat, this.projMat, this.viewMat);
-  }
-}
-
-class Shader {
-  program: WebGLShader;
-  uMvpMat: WebGLUniformLocation;
-
-  constructor(
-    gl: WebGL2RenderingContext,
-    vertexCode: string,
-    fragmentCode: string,
-  ) {
-    const shaderSet = [
-      {
-        type: gl.VERTEX_SHADER,
-        code: vertexCode,
-      },
-      {
-        type: gl.FRAGMENT_SHADER,
-        code: fragmentCode,
-      },
-    ];
-    this.program = buildShaderProgram(gl, shaderSet);
-    const uMvpMat = gl.getUniformLocation(this.program, "uMvpMat");
-
-    if (uMvpMat == null) {
-      throw new Error("gl.getUniformLocation failed");
-    }
-    this.uMvpMat = uMvpMat;
-  }
-
-  bind(gl: WebGL2RenderingContext) {
-    gl.useProgram(this.program);
-  }
-
-  getUniform(
-    gl: WebGL2RenderingContext,
-    name: string,
-  ): WebGLUniformLocation | null {
-    this.bind(gl);
-    return gl.getUniformLocation(this.program, name);
-  }
 }
 
 class VertexAttrib {

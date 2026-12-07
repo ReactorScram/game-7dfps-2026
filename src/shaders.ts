@@ -1,3 +1,5 @@
+//! Boilerplate for loading shaders
+
 interface ShaderDesc {
   code: string;
   type: number;
@@ -45,4 +47,45 @@ export function buildShaderProgram(
   }
 
   return program;
+}
+
+export class Shader {
+  program: WebGLShader;
+  uMvpMat: WebGLUniformLocation;
+
+  constructor(
+    gl: WebGL2RenderingContext,
+    vertexCode: string,
+    fragmentCode: string,
+  ) {
+    const shaderSet = [
+      {
+        type: gl.VERTEX_SHADER,
+        code: vertexCode,
+      },
+      {
+        type: gl.FRAGMENT_SHADER,
+        code: fragmentCode,
+      },
+    ];
+    this.program = buildShaderProgram(gl, shaderSet);
+    const uMvpMat = gl.getUniformLocation(this.program, "uMvpMat");
+
+    if (uMvpMat == null) {
+      throw new Error("gl.getUniformLocation failed");
+    }
+    this.uMvpMat = uMvpMat;
+  }
+
+  bind(gl: WebGL2RenderingContext) {
+    gl.useProgram(this.program);
+  }
+
+  getUniform(
+    gl: WebGL2RenderingContext,
+    name: string,
+  ): WebGLUniformLocation | null {
+    this.bind(gl);
+    return gl.getUniformLocation(this.program, name);
+  }
 }
