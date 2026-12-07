@@ -278,7 +278,7 @@ export class Renderer {
       );
       gl.generateMipmap(gl.TEXTURE_2D);
     });
-    image.src = "src/assets/bad-guy.webp";
+    image.src = "assets/bad-guy.webp";
   }
 
   setModelMat(shader: Shader) {

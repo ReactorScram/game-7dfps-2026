@@ -1,5 +1,5 @@
-import { invoke } from "@tauri-apps/api/core";
+// import { invoke } from "@tauri-apps/api/core";
 
-export function println(s: string) {
-  invoke("println", { s: s });
+export function println(_s: string) {
+  // invoke("println", { s: s });
 }
