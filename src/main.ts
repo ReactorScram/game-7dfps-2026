@@ -106,6 +106,7 @@ class App {
           .then((res) => res.arrayBuffer())
           .then((b) => {
             this.renderer.gltfLoaded(name, j, b);
+            this.draw();
           });
       });
 
