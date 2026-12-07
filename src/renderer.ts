@@ -1,7 +1,9 @@
 import { quat, vec3, mat4 } from "gl-matrix";
 
 import { Matrices } from "./matrices";
+import { BasicMesh, MeshType, VertexAttrib } from "./meshes";
 import { makeBillboard, makeCube, makeManyCubes } from "./proc-meshes";
+import { makeColorTexture, makeXorTexture } from "./proc-textures";
 import { splitmix32 } from "./prng";
 import { Shader } from "./shaders";
 import { World } from "./world";
@@ -14,90 +16,13 @@ export class GameState {
   physicsSteps: number = 0;
 }
 
-class VertexAttrib {
-  array: number;
-  /// Byte offset, for interleaved arrays
-  offset: number;
-  /// e.g. position is 3, UV is 2
-  numComponents: number;
+export const Meshes = {
+  crapGun: "CRAP GUN2",
+};
 
-  constructor(
-    gl: WebGL2RenderingContext,
-    shader: Shader,
-    name: string,
-    offset: number,
-    numComponents: number,
-  ) {
-    this.array = gl.getAttribLocation(shader.program, name);
-    this.offset = offset;
-    this.numComponents = numComponents;
-  }
-}
-
-class MeshType {
-  attribs: VertexAttrib[];
-  numComponents: number;
-
-  constructor(attribs: VertexAttrib[]) {
-    this.attribs = attribs;
-    this.numComponents = 0;
-    for (const attrib of attribs) {
-      this.numComponents += attrib.numComponents;
-    }
-  }
-}
-
-class BasicMesh {
-  buffer: WebGLBuffer;
-  vertexCount: number;
-
-  constructor(
-    gl: WebGL2RenderingContext,
-    meshType: MeshType,
-    vertexData: Float32Array,
-  ) {
-    this.buffer = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer);
-    gl.bufferData(gl.ARRAY_BUFFER, vertexData, gl.STATIC_DRAW);
-
-    this.vertexCount = vertexData.length / meshType.numComponents;
-  }
-
-  bind(gl: WebGL2RenderingContext, meshType: MeshType) {
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer);
-    for (const attrib of meshType.attribs) {
-      gl.enableVertexAttribArray(attrib.array);
-      gl.vertexAttribPointer(
-        attrib.array,
-        attrib.numComponents,
-        gl.FLOAT,
-        false,
-        4 * meshType.numComponents,
-        attrib.offset,
-      );
-    }
-  }
-
-  draw(gl: WebGL2RenderingContext) {
-    gl.drawArrays(gl.TRIANGLES, 0, this.vertexCount);
-  }
-}
-
-function makeTextureColor(width: number, height: number): Uint8Array {
-  const a = [];
-  for (let y = 0; y < height; y += 1) {
-    for (let x = 0; x < width; x += 1) {
-      const val = x & y;
-
-      a.push(val);
-      a.push(val);
-      a.push(val);
-      a.push(255);
-    }
-  }
-
-  return new Uint8Array(a);
-}
+export const Textures = {
+  badGuy: "badGuy",
+};
 
 export class Renderer {
   canvasEl: HTMLCanvasElement;
@@ -106,6 +31,7 @@ export class Renderer {
   textCtx: CanvasRenderingContext2D;
   matrices: Matrices;
 
+  meshes: Map<string, BasicMesh> = new Map();
   meshBillboard: BasicMesh;
   meshCube: BasicMesh;
   meshFloor: BasicMesh;
@@ -114,7 +40,7 @@ export class Renderer {
 
   shaderBasic: Shader;
 
-  textureBadGuy: WebGLTexture;
+  textures: Map<string, WebGLTexture> = new Map();
   textureColor: WebGLTexture;
   textureWhite: WebGLTexture;
 
@@ -163,75 +89,10 @@ export class Renderer {
     this.textEl = textEl;
     this.matrices = new Matrices();
 
-    this.textureBadGuy = gl.createTexture();
-    gl.bindTexture(gl.TEXTURE_2D, this.textureBadGuy);
-    gl.texImage2D(
-      gl.TEXTURE_2D,
-      0,
-      gl.RGBA,
-      256,
-      256,
-      0,
-      gl.RGBA,
-      gl.UNSIGNED_BYTE,
-      makeTextureColor(256, 256),
-    );
-    gl.texParameteri(
-      gl.TEXTURE_2D,
-      gl.TEXTURE_MIN_FILTER,
-      gl.LINEAR_MIPMAP_LINEAR,
-    );
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    this.textureColor = makeXorTexture(gl, 256, 256);
+    this.textureWhite = makeColorTexture(gl, 255, 255, 255);
 
-    this.textureColor = gl.createTexture();
-    gl.bindTexture(gl.TEXTURE_2D, this.textureColor);
-    gl.texImage2D(
-      gl.TEXTURE_2D,
-      0,
-      gl.RGBA,
-      256,
-      256,
-      0,
-      gl.RGBA,
-      gl.UNSIGNED_BYTE,
-      makeTextureColor(256, 256),
-    );
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-
-    this.textureWhite = gl.createTexture();
-    gl.bindTexture(gl.TEXTURE_2D, this.textureWhite);
-    gl.texImage2D(
-      gl.TEXTURE_2D,
-      0,
-      gl.RGBA,
-      1,
-      1,
-      0,
-      gl.RGBA,
-      gl.UNSIGNED_BYTE,
-      new Uint8Array([255, 255, 255, 255]),
-    );
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-
-    /*
-    const image = new Image();
-    image.addEventListener("load", () => {
-    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-      gl.bindTexture(gl.TEXTURE_2D, this.textureBadGuy);
-      gl.texImage2D(
-        gl.TEXTURE_2D,
-        0,
-        gl.RGBA,
-        gl.RGBA,
-        gl.UNSIGNED_BYTE,
-        image,
-      );
-      gl.generateMipmap(gl.TEXTURE_2D);
-    });
-    image.src = "assets/bad-guy.webp";
-    */
+    this.textures.set(Textures.badGuy, makeColorTexture(gl, 255, 255, 255));
   }
 
   setModelMat(shader: Shader) {
@@ -239,12 +100,47 @@ export class Renderer {
     this.gl.uniformMatrix4fv(shader.uMvpMat, false, this.matrices.mvpMat);
   }
 
-  textureLoaded(image: ImageBitmap) {
+  gltfLoaded(name: string, _j: Object, _binary: Blob) {
+    console.log(`gltfLoaded ${name}`);
+    const a = new Float32Array([
+      0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 0.0, 0.0, 1.0, 1.0, 1.0, 0.0, 1.0, 0.0,
+      1.0, 1.0, 1.0,
+    ]);
+    const mesh = new BasicMesh(this.gl, this.meshTypeBasic, a);
+    this.meshes.set(name, mesh);
+  }
+
+  textureLoaded(name: string, image: ImageBitmap) {
     const gl = this.gl;
+    // Seems like GIMP's webp output is NOT pre-mul alpha. Odd!
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-    gl.bindTexture(gl.TEXTURE_2D, this.textureBadGuy);
+    this.bindTexture(name);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
     gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(
+      gl.TEXTURE_2D,
+      gl.TEXTURE_MIN_FILTER,
+      gl.LINEAR_MIPMAP_LINEAR,
+    );
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  }
+
+  getMesh(name: string): BasicMesh {
+    const mesh = this.meshes.get(name);
+    if (!mesh) {
+      // throw new Error(`Invalid mesh ${name}`);
+      this.meshCube.bind(this.gl, this.meshTypeBasic);
+      return this.meshCube;
+    }
+    return mesh;
+  }
+
+  bindTexture(name: string) {
+    const texture = this.textures.get(name);
+    if (!texture) {
+      throw new Error(`Invalid texture ${name}`);
+    }
+    this.gl.bindTexture(this.gl.TEXTURE_2D, texture);
   }
 
   draw(world: World, gameState: GameState) {
@@ -307,14 +203,32 @@ export class Renderer {
       this.meshFloor.draw(gl);
     }
 
+    // Draw the gun
+
+    gl.bindTexture(gl.TEXTURE_2D, this.textureWhite);
+    {
+      const mesh = this.getMesh(Meshes.crapGun);
+      mesh.bind(gl, this.meshTypeBasic);
+      mat4.fromRotationTranslationScale(
+        this.matrices.modelMat,
+        quat.create(),
+        vec3.fromValues(0.0, 0.0, 1.0),
+        vec3.fromValues(1.0, 1.0, 1.0),
+      );
+      this.setModelMat(this.shaderBasic);
+      mesh.draw(gl);
+    }
+
+    // ----        Transparent objects        ----
+
     // Draw some bad guys
     this.meshBillboard.bind(gl, this.meshTypeBasic);
     const up = vec3.fromValues(0.0, 0.0, 1.0);
 
     gl.enable(gl.BLEND);
-    // Seems like GIMP's webp output is NOT pre-mul alpha. Odd!
+    // We convert to premul because it's way nicer
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    gl.bindTexture(gl.TEXTURE_2D, this.textureBadGuy);
+    this.bindTexture(Textures.badGuy);
 
     const badGuyPositions = [
       [7.5, 19.5, 0.0],

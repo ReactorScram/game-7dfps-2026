@@ -1,7 +1,7 @@
 import { Input } from "./input";
 import { Physics } from "./physics";
 import { println } from "./println";
-import { GameState, Renderer } from "./renderer";
+import { GameState, Meshes, Renderer, Textures } from "./renderer";
 import { Timestep } from "./timestep";
 import { World } from "./world";
 
@@ -92,8 +92,21 @@ class App {
         });
       })
       .then((image) => {
-        this.renderer.textureLoaded(image);
+        this.renderer.textureLoaded(Textures.badGuy, image);
         this.draw();
+      });
+
+    const name = Meshes.crapGun;
+    fetch("assets/" + name + ".gltf")
+      .then((res) => res.json())
+      .then((j) => {
+        const binUri = j["buffers"][0]["uri"];
+        // FIXME: URI path exploit here
+        fetch("assets/" + binUri)
+          .then((res) => res.blob())
+          .then((blob) => {
+            this.renderer.gltfLoaded(name, j, blob);
+          });
       });
 
     this.timer = new Timer((t) => {
