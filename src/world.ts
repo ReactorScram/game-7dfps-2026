@@ -2,6 +2,12 @@
 
 import { vec3 } from "gl-matrix";
 
+/// Used for triggering sound effects and stuff
+export class FrameResult {
+  jumped: boolean = false;
+  shot: boolean = false;
+}
+
 export class Particle {
   public pos: vec3;
   prev: vec3;

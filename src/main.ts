@@ -3,11 +3,14 @@ import { Howl } from "howler";
 import { Input } from "./input";
 import { Physics } from "./physics";
 import { println } from "./println";
+import { Rational } from "./rational";
 import { GameState, Meshes, Renderer, Textures } from "./renderer";
 import { Timestep } from "./timestep";
-import { World } from "./world";
+import { FrameResult, World } from "./world";
 
 type AnimationCallback = (time: number) => void;
+
+const FPS = new Rational(120, 1000);
 
 class Timer {
   callback: AnimationCallback;
@@ -41,16 +44,40 @@ class Timer {
   }
 }
 
+class Audio {
+  jump: Howl;
+  laserShoot: Howl;
+
+  constructor() {
+    this.jump = new Howl({
+      src: ["assets/audio/jump.webm"],
+    });
+    this.laserShoot = new Howl({
+      src: ["assets/audio/laserShoot.webm"],
+    });
+  }
+
+  handleFrame(x: FrameResult) {
+    if (x.jumped) {
+      this.jump.play();
+    }
+    if (x.shot) {
+      this.laserShoot.play();
+    }
+  }
+}
+
 class App {
+  audio: Audio = new Audio();
   canvasEl: HTMLCanvasElement;
   textEl: HTMLCanvasElement;
   gameState = new GameState();
   input = new Input();
-  physics = new Physics();
+  physics = new Physics(FPS);
   pointerIsLocked = false;
   renderer: Renderer;
   timer: Timer;
-  timestep = new Timestep();
+  timestep = new Timestep(FPS);
   world = new World();
 
   constructor(canvasEl: HTMLCanvasElement, textEl: HTMLCanvasElement) {
@@ -129,7 +156,8 @@ class App {
     const steps = this.timestep.animationFrame(timeMs);
     for (let i = 0; i < steps; i++) {
       if (this.pointerIsLocked) {
-        this.physics.step(this.world, this.input);
+        const result = this.physics.step(this.world, this.input);
+        this.audio.handleFrame(result);
       }
       this.input.step();
     }
@@ -163,12 +191,6 @@ class App {
 
   canvasMouseDown(_e: MouseEvent) {
     this.input.onKeyDown("Mouse");
-
-    const sound = new Howl({
-      src: ["assets/audio/laserShoot.webm"],
-    });
-
-    sound.play();
   }
 
   canvasMouseUp(_e: MouseEvent) {

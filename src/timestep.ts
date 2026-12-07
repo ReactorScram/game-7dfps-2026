@@ -1,12 +1,14 @@
+import { Rational } from "./rational";
+
 export class Timestep {
   accumulator: number;
-  numerator = 60;
-  denominator = 1000;
+  fps: Rational;
   lastMs = 0;
   paused = true;
 
-  constructor() {
-    this.accumulator = this.denominator / 2;
+  constructor(fps: Rational) {
+    this.fps = fps;
+    this.accumulator = this.fps.den / 2;
   }
 
   animationFrame(timeMs: number): number {
@@ -18,10 +20,10 @@ export class Timestep {
 
     const diffMs = timeMs - this.lastMs;
     let steps = 0;
-    this.accumulator += diffMs * this.numerator;
-    this.accumulator = Math.min(this.accumulator, this.numerator * 500);
-    while (this.accumulator >= this.denominator) {
-      this.accumulator -= this.denominator;
+    this.accumulator += diffMs * this.fps.num;
+    this.accumulator = Math.min(this.accumulator, this.fps.num * 500);
+    while (this.accumulator >= this.fps.den) {
+      this.accumulator -= this.fps.den;
       steps += 1;
     }
 
@@ -31,6 +33,6 @@ export class Timestep {
 
   pause() {
     this.paused = true;
-    this.accumulator = this.denominator / 2;
+    this.accumulator = this.fps.den / 2;
   }
 }

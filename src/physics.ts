@@ -1,17 +1,21 @@
 import { mat4, vec3 } from "gl-matrix";
 
 import { buttonIds, Input } from "./input";
-// import { println } from "./println";
-import { Particle, World } from "./world";
+import { Rational } from "./rational";
+import { FrameResult, Particle, World } from "./world";
 
-function startStep(that: Particle, dt: number, forces: vec3) {
+function startStep(that: Particle, fps: Rational, forces: vec3) {
+  const dt = fps.den / fps.num / 1000.0;
+
   // Hai yai forces
   vec3.scaleAndAdd(that.vel, that.vel, forces, dt);
   vec3.copy(that.prev, that.pos);
   vec3.scaleAndAdd(that.pos, that.pos, that.vel, dt);
 }
 
-function endStep(that: Particle, invDt: number) {
+function endStep(that: Particle, fps: Rational) {
+  const invDt = (fps.num * 1000.0) / fps.den;
+
   vec3.scale(that.vel, that.pos, invDt);
   vec3.scaleAndAdd(that.vel, that.vel, that.prev, -invDt);
   vec3.add(that.vel, that.vel, that.velAccum);
@@ -50,22 +54,19 @@ function constrainFloorPlayer(particle: Particle, zRadius: number) {
   particle.pos[2] = zRadius;
 }
 
-/*
-function debugParticle(that: Particle) {
-    return `${that.prev[2]}, ${that.pos[2]}, ${that.vel[2]}`;
-}
-*/
-
 /// Z-up XPBD with rotation only allowed on kinematic / static objects
 export class Physics {
+  fps: Rational;
   player = new Particle(vec3.create());
 
-  step(world: World, input: Input) {
-    const fpsNum = 60.0;
-    const fpsDen = 1.0;
+  constructor(fps: Rational) {
+    this.fps = fps;
+  }
 
-    const dt = fpsDen / fpsNum;
-    const invDt = fpsNum / fpsDen;
+  step(world: World, input: Input): FrameResult {
+    const result = new FrameResult();
+
+    const fps = this.fps;
     const g = vec3.fromValues(0.0, 0.0, -9.8);
 
     const playerOnGround = world.player.pos[2] == 0.0;
@@ -88,7 +89,7 @@ export class Physics {
       vec3.sub(wishLoss, wishVel, playerGroundVel);
 
       const maxAccel = 16.0;
-      const wishDt = maxAccel * dt;
+      const wishDt = (maxAccel * fps.den) / fps.num / 1000.0;
       if (vec3.squaredLength(wishLoss) < wishDt * wishDt) {
         vec3.copy(playerGroundVel, wishVel);
         vec3.add(world.player.vel, playerGroundVel, groundVel);
@@ -99,6 +100,7 @@ export class Physics {
       if (input.justPressed(buttonIds.jump)) {
         const jumpImpulse = 6.0;
         world.player.vel[2] += jumpImpulse;
+        result.jumped = true;
       }
     }
 
@@ -121,13 +123,14 @@ export class Physics {
       const bullet = new Particle(pos);
       vec3.copy(bullet.vel, vel);
       world.bullets.push(bullet);
+      result.shot = true;
     }
 
     const playerForces = vec3.clone(g);
 
-    startStep(world.player, dt, playerForces);
+    startStep(world.player, fps, playerForces);
     for (const bullet of world.bullets) {
-      startStep(bullet, dt, g);
+      startStep(bullet, fps, g);
     }
 
     constrainFloorPlayer(world.player, 0.0);
@@ -135,14 +138,16 @@ export class Physics {
       constrainFloor(bullet, 0.5, 0.75);
     }
 
-    endStep(world.player, invDt);
+    endStep(world.player, fps);
     for (const bullet of world.bullets) {
-      endStep(bullet, invDt);
+      endStep(bullet, fps);
     }
 
     const killRadius = 32.0;
     world.bullets = world.bullets.filter((bullet) => {
       return vec3.squaredLength(bullet.pos) < killRadius * killRadius;
     });
+
+    return result;
   }
 }
